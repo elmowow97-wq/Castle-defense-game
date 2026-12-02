@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18251e">
+  <title>城堡守衛戰</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="title-screen.css">
+</head>
+<body class="landing-page">
+  <main class="landing-card">
+    <img class="landing-art" src="assets/ui/title-screen.png" alt="城堡守衛戰主畫面">
+    <div class="eyebrow">十日生存挑戰</div>
+    <h1>城堡守衛戰</h1>
+    <p>探索擴大的地圖，用擊殺怪物和撐過夜晚獲得的金幣購買防禦；迎戰炸彈敵人與第十天的 Boss。</p>
+    <div class="difficulty-picker">
+      <label for="difficultySelect">選擇難度</label>
+      <select id="difficultySelect" name="difficulty" aria-label="選擇難度">
+        <option value="easy">簡單</option>
+        <option value="medium">中等</option>
+        <option value="hard">困難</option>
+      </select>
+      <p class="difficulty-hint">簡單：目前怪物數量；中等：2 倍；困難：4 倍。</p>
+    </div>
+    <a class="primary-button" href="game.html">開始遊戲 <span aria-hidden="true">→</span></a>
+    <button class="quiet-button music-toggle" type="button" data-music-toggle aria-pressed="true">♫ 音樂：開</button>
+    <p class="control-note">WASD 移動・E 使用商店・滑鼠攻擊與建造</p>
+  </main>
+  <script>
+    const difficultyStorageKey='castle-guard-difficulty';
+    const difficultySelect=document.getElementById('difficultySelect');
+    let savedDifficulty;
+    try{savedDifficulty=localStorage.getItem(difficultyStorageKey);}catch{}
+    difficultySelect.value=['easy','medium','hard'].includes(savedDifficulty)?savedDifficulty:'easy';
+    difficultySelect.addEventListener('change',()=>{
+      try{localStorage.setItem(difficultyStorageKey,difficultySelect.value);}
+      catch{document.querySelector('.primary-button').href=`game.html?difficulty=${difficultySelect.value}`;}
+    });
+  </script>
+  <script src="game-audio.js?v=9"></script>
+</body>
+</html>

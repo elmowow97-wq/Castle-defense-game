@@ -1,0 +1,11 @@
+.result-modal{width:min(714px,94vw);max-width:none;max-height:94vh;padding:0;border:0;background:transparent;overflow:visible}
+.result-modal::backdrop{background:rgba(0,0,0,.78)}
+.result-board{position:relative;width:100%;aspect-ratio:714/444;background-position:center;background-size:100% 100%;background-repeat:no-repeat;image-rendering:pixelated;overflow:hidden}
+.result-board.result-defeat{background-image:url("assets/ui/DEFEAT.png")}
+.result-board.result-victory{background-image:url("assets/ui/VICTORY.png")}
+.result-values{position:absolute;left:49%;top:56.8%;display:grid;grid-template-rows:36px 36px;align-items:center;color:#c7d5ca;font:clamp(15px,2.8vw,22px)/1 monospace;text-shadow:0 1px 1px #101b15}
+.result-hitbox{position:absolute;top:84.5%;height:12%;border:0;border-radius:2px;background:transparent;color:transparent;text-decoration:none}
+.result-hitbox:hover{background:rgba(255,255,255,.08)}
+.result-hitbox:focus-visible{outline:2px solid #f3edcf;outline-offset:-3px}
+.retry-hitbox{left:18.4%;width:29.2%}
+.menu-hitbox{left:52.5%;width:29.3%}

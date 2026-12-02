@@ -1,0 +1,2 @@
+/* Larger-canvas trial: scales the 960x600 pixel-art view to available fullscreen area. */
+body.game-page:fullscreen #gameCanvas{width:100%;height:auto;max-width:100%;max-height:100%;aspect-ratio:8/5}

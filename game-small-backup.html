@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18251e">
+  <title>遊戲中｜城堡守衛戰</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="game-page">
+  <header class="topbar">
+    <a class="brand" href="index.html">城堡守衛戰</a>
+    <div class="day-status"><span id="phaseLabel">白天準備</span><strong>第 <span id="dayLabel">1</span> / 10 天</strong><span id="nightCountLabel">本夜怪物 0 / 6</span></div>
+    <div class="resource-strip" aria-label="金幣"><span><img class="coin-icon" src="assets/gold-coin/south.png" alt=""><b id="goldLabel">金幣 0</b></span></div>
+        <button id="fullscreenButton" class="quiet-button" type="button" aria-pressed="false">全螢幕</button>
+    <a class="quiet-button" href="game-fit.html">試用放大版</a>
+    <button id="saveButton" class="quiet-button" type="button">存檔</button>
+    <button id="deleteSaveButton" class="quiet-button" type="button">刪除存檔</button>
+  </header>
+  <main class="game-layout">
+    <section class="play-area">
+      <div class="canvas-wrap"><canvas id="gameCanvas" width="960" height="600" aria-label="城堡守衛戰遊戲畫面"></canvas></div>
+      <div class="game-footer">
+        <div id="castleHealthWrap" class="health-wrap"><span>城堡</span><div class="health-track"><div id="castleHealthBar"></div></div><b id="castleHealthLabel">100 / 100</b></div>
+        <div class="health-wrap player-health"><span>玩家</span><div class="health-track"><div id="playerHealthBar"></div></div><b id="playerHealthLabel">100 / 100</b></div>
+        <div class="timer"><span id="timerLabel">白天剩餘</span><b id="timerValue">60</b><small>秒</small></div>
+      </div>
+      <div class="action-row">
+        <button id="advanceButton" class="primary-button small" type="button">開始夜晚</button>
+        <button id="repairButton" class="quiet-button" type="button">修復城堡 (+35 HP・<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 15)</button>
+        <button id="shopButton" class="quiet-button" type="button">商店</button>
+        <span id="message" class="message" role="status">靠近城堡旁的商店，按 E 購買防禦設施。</span>
+      </div>
+    </section>
+    <aside class="side-panel">
+      <section class="panel-section">
+        <h2>裝備</h2>
+        <div class="weapon-choice"><button class="weapon active" data-weapon="axe"><kbd>Z</kbd>　🪓 斧頭 <small>近戰</small></button><button class="weapon" data-weapon="bow"><kbd>X</kbd>　🏹 弓箭 <small>遠程</small></button><button class="weapon" data-weapon="hammer"><kbd>C</kbd>　🔨 槌子 <small>拆除後退回設施</small></button></div>
+      </section>
+      <section class="panel-section">
+        <h2>建造防禦</h2>
+        <p class="hint">選擇設施，再點地圖空格建造。只有基地附近可以建造。</p>
+        <div class="build-list">
+          <button class="build-option" data-build="wall"><span><kbd>1</kbd> 城牆</span><small>商店購買・阻擋敵人</small></button>
+          <button class="build-option" data-build="turret"><span><kbd>2</kbd> 砲塔</span><small>商店購買・自動攻擊</small></button>
+          <button class="build-option" data-build="bind"><span><kbd>3</kbd> 綑綁陷阱</span><small>商店購買・減慢敵人</small></button>
+          <button class="build-option" data-build="magic"><span><kbd>4</kbd> 魔法防禦塔</span><small>商店購買・範圍攻擊</small></button>
+          <button class="build-option" data-build="spike"><span><kbd>5</kbd> 尖刺陷阱</span><small>商店購買・造成傷害</small></button>
+        </div>
+          <button id="cancelBuild" class="text-button" type="button">取消建造 <kbd>Q</kbd></button>
+      </section>
+      <section class="panel-section help-section">
+        <h2>操作</h2><p><kbd>W A S D</kbd> 移動　<kbd>E</kbd> 商店　<kbd>Q</kbd> 取消建造</p><p><kbd>1–5</kbd> 選擇防禦設施　<kbd>Z</kbd> 斧頭　<kbd>X</kbd> 弓箭</p><p>滑鼠左鍵攻擊／放置設施</p><p>每晚怪物數量：第 1 天 6 隻，每天增加 1 隻；第 10 天另有 Boss。</p><p>每撐過一晚獲得金幣；怪物死亡會掉金幣，玩家經過時自動撿起。</p><p>第 3 天起會出現炸彈敵人；第 5 天起有機會遇到菁英哥布林。</p><p>白天殘留怪物仍會攻擊防禦設施與城堡，每秒流失 2 點生命；防禦塔也會自動反擊。</p><p id="towerInventory">城牆 0・砲塔 0・綑綁陷阱 0・魔法塔 0・尖刺陷阱 0</p>
+      </section>
+    </aside>
+  </main>
+  <dialog id="shopDialog" class="modal"><form method="dialog"><button class="close-button" type="submit" value="close" aria-label="關閉">×</button><h2>防禦商店</h2><p>購買後選擇右側設施，再點城堡附近的空格放置。</p><div class="shop-actions"><button type="button" data-buy="wall" class="quiet-button">購買城牆　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 10</button><button type="button" data-buy="bind" class="quiet-button">購買綑綁陷阱　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 12</button><button type="button" data-buy="spike" class="quiet-button">購買尖刺陷阱　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 18</button><button type="button" data-buy="turret" class="quiet-button">購買砲塔　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 30</button><button type="button" data-buy="magic" class="quiet-button">購買魔法防禦塔　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 45</button></div></form></dialog>
+  <dialog id="endDialog" class="modal"><form method="dialog"><h2 id="endTitle">遊戲結束</h2><p id="endText"></p><button value="close" class="primary-button small">返回</button><a class="quiet-button" href="index.html">回首頁</a></form></dialog>
+  <script src="hw.js?v=fullscreen-ui"></script>
+</body>
+</html>
