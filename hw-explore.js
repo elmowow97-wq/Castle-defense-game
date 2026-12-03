@@ -1,5 +1,5 @@
 /* 城堡守衛戰第一版。即時遊戲在瀏覽器執行；部署後可把存檔同步至 Apps Script。 */
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx8pY6XtAdgTcf31gn3kJ1lbk7AfEb-FkONJOHLEisvsQBWKe6Fc4kWLyVKiI9YpmNA/exec'; // 部署 Apps Script 網頁應用程式後，將網址貼在這裡。
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxyez690Byj4oU93TcxElxSuiq9MnNHr-8b2lLyVWjQm2Yvh_xSQ8nGhOIrhO4cxLbT/exec'; // 部署 Apps Script 網頁應用程式後，將網址貼在這裡。
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const DIFFICULTY_STORAGE_KEY='castle-guard-difficulty';
