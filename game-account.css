@@ -1,0 +1,65 @@
+.landing-page .account-button {
+  position: absolute;
+  z-index: 2;
+  top: 3%;
+  right: 2%;
+  max-width: 43%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f6d776;
+  background: #26342af2;
+}
+
+.account-dialog {
+  position: relative;
+}
+
+.account-dialog .account-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  margin: 0;
+  font-size: 18px;
+  padding: 2px 9px;
+}
+
+.account-dialog input {
+  display: block;
+  width: 100%;
+  margin: 4px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid #65725c;
+  border-radius: 6px;
+  background: #111a15;
+  color: #e9eee6;
+  font: inherit;
+}
+
+.account-dialog form {
+  margin-top: 16px;
+}
+
+.account-dialog [role="status"] {
+  min-height: 1.5em;
+  margin-bottom: 4px;
+}
+
+#playerAccountLabel {
+  max-width: 13ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #d6e59f;
+}
+
+.victory-sync:not(:empty) {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #17221a;
+  color: #e9eee6;
+  text-align: center;
+  font-size: 13px;
+}

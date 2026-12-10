@@ -7,6 +7,7 @@
   <title>城堡守衛戰</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="title-screen.css">
+  <link rel="stylesheet" href="game-account.css?v=1">
 </head>
 <body class="landing-page">
   <main class="landing-card">
@@ -25,8 +26,31 @@
     </div>
     <a class="primary-button" href="game.html">開始遊戲 <span aria-hidden="true">→</span></a>
     <button class="quiet-button music-toggle" type="button" data-music-toggle aria-pressed="true">♫ 音樂：開</button>
+    <button class="quiet-button account-button" id="accountButton" type="button" aria-haspopup="dialog">登入／建立帳號</button>
     <p class="control-note">WASD 移動・E 使用商店・滑鼠攻擊與建造</p>
   </main>
+  <dialog class="modal account-dialog" id="accountDialog" aria-labelledby="accountTitle">
+    <button class="quiet-button account-close" id="accountClose" type="button" aria-label="關閉">×</button>
+    <h2 id="accountTitle">玩家登入</h2>
+    <form id="accountForm">
+      <label for="playerName">玩家帳號</label>
+      <input id="playerName" type="text" autocomplete="username" maxlength="20" required>
+      <div id="playerKeyLabel">
+        <label for="playerKey">登入碼</label>
+        <input id="playerKey" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="quiet-button" id="accountSubmit" type="submit">登入</button>
+      <button class="text-button" id="accountMode" type="button">建立新帳號</button>
+    </form>
+    <div id="accountKeyPanel" hidden>
+      <p>請把登入碼存到自己的安全位置。下次登入或換電腦時會用到。</p>
+      <label for="newAccountKey">你的登入碼</label>
+      <input id="newAccountKey" type="text" readonly>
+      <button class="quiet-button" id="copyAccountKey" type="button">複製登入碼</button>
+    </div>
+    <p id="accountStatus" role="status" aria-live="polite"></p>
+    <button class="quiet-button" id="accountSignOut" type="button" hidden>登出</button>
+  </dialog>
   <script>
     const difficultyStorageKey='castle-guard-difficulty';
     const difficultySelect=document.getElementById('difficultySelect');
@@ -39,5 +63,7 @@
     });
   </script>
   <script src="game-audio.js?v=9"></script>
+  <script defer src="game-cloud.js?v=1"></script>
+  <script defer src="game-account.js?v=1"></script>
 </body>
 </html>

@@ -1,0 +1,75 @@
+(() => {
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxyez690Byj4oU93TcxElxSuiq9MnNHr-8b2lLyVWjQm2Yvh_xSQ8nGhOIrhO4cxLbT/exec';
+  const SESSION_KEY = 'castle-guard-account';
+  const namePattern = /^[\p{L}\p{N}][\p{L}\p{N}_-]{1,19}$/u;
+  const keyPattern = /^[0-9a-f]{64}$/;
+  const normalizeName = name => name.trim().normalize('NFC').toLowerCase();
+
+  function randomHex(bytes) {
+    return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  function signedInAccount() {
+    try {
+      const account = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+      if (typeof account?.name === 'string' && typeof account.key === 'string' &&
+          namePattern.test(account.name) && keyPattern.test(account.key)) return account;
+    } catch {}
+    return null;
+  }
+
+  function rememberAccount(account) {
+    if (account) sessionStorage.setItem(SESSION_KEY, JSON.stringify(account));
+    else sessionStorage.removeItem(SESSION_KEY);
+  }
+
+  async function request(action, identity, data) {
+    if (!SCRIPT_URL) throw new Error('Cloud service is not configured');
+    const response = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action, ...identity, data }),
+      signal: AbortSignal.timeout(15000),
+      keepalive: action === 'victory'
+    });
+    if (!response.ok) throw new Error('Cloud request failed');
+    const result = await response.json();
+    if (!result.ok) throw new Error(result.error || 'Cloud request rejected');
+    return result.data;
+  }
+
+  function victoryStorageKey(account, runId) {
+    return 'castle-guard-victory:' + account.name + ':' + runId;
+  }
+
+  async function submitVictory(account, data) {
+    await request('victory', { account }, data);
+    try { localStorage.removeItem(victoryStorageKey(account, data.runId)); } catch {}
+  }
+
+  async function saveVictory(account, data) {
+    try { localStorage.setItem(victoryStorageKey(account, data.runId), JSON.stringify(data)); } catch {}
+    await submitVictory(account, data);
+  }
+
+  async function retryVictories(account) {
+    if (!account) return;
+    const prefix = victoryStorageKey(account, '');
+    let keys;
+    try { keys = Object.keys(localStorage).filter(key => key.startsWith(prefix)); }
+    catch { return; }
+    for (const key of keys) {
+      try {
+        const data = JSON.parse(localStorage.getItem(key));
+        if (data) await submitVictory(account, data);
+      } catch {
+        break;
+      }
+    }
+  }
+
+  window.CastleCloud = {
+    configured: Boolean(SCRIPT_URL),
+    request, signedInAccount, rememberAccount, randomHex, namePattern, keyPattern, normalizeName, saveVictory, retryVictories
+  };
+})();

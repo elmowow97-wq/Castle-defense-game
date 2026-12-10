@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="fullscreen-fit.css">
   <link rel="stylesheet" href="result-screen.css">
+  <link rel="stylesheet" href="game-account.css?v=1">
 </head>
 <body class="game-page">
   <header class="topbar">
@@ -19,6 +20,7 @@
     <a class="quiet-button" href="game-fit.html">回放大試用版</a>
     <button id="saveButton" class="quiet-button" type="button">存檔</button>
     <button id="deleteSaveButton" class="quiet-button" type="button">刪除存檔</button>
+    <span id="playerAccountLabel"></span>
   </header>
   <main class="game-layout">
     <section class="play-area">
@@ -60,13 +62,15 @@
   </main>
   <dialog id="shopDialog" class="modal"><form method="dialog"><button class="close-button" type="submit" value="close" aria-label="關閉">×</button><h2>防禦商店</h2><p>購買後選擇右側設施，再點城堡附近的空格放置。</p><div class="shop-actions"><button type="button" data-buy="wall" class="quiet-button">購買城牆　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 10</button><button type="button" data-buy="bind" class="quiet-button">購買綑綁陷阱　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 12</button><button type="button" data-buy="spike" class="quiet-button">購買尖刺陷阱　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 18</button><button type="button" data-buy="turret" class="quiet-button">購買砲塔　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 30</button><button type="button" data-buy="magic" class="quiet-button">購買魔法防禦塔　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 45</button></div></form></dialog>
   <script defer src="game-audio.js?v=9"></script>
-  <script defer src="hw-explore.js?v=cloud-save-2"></script>
+  <script defer src="game-cloud.js?v=1"></script>
+  <script defer src="hw-explore.js?v=accounts-1"></script>
   <dialog id="resultDialog" class="result-modal" aria-label="遊戲結算" closedby="none">
     <div id="resultBoard" class="result-board result-defeat">
       <div class="result-values" aria-live="polite"><span id="endEnemies">0</span><span id="endTime">00:00</span></div>
       <button id="retryButton" class="result-hitbox retry-hitbox" type="button" aria-label="Retry，重新開始"></button>
       <a class="result-hitbox menu-hitbox" href="index.html" aria-label="Menu，回到首頁"></a>
     </div>
+    <p class="victory-sync" id="victorySyncStatus" role="status"></p>
   </dialog>
 </body>
 </html>

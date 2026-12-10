@@ -1,5 +1,7 @@
 /* 城堡守衛戰第一版。即時遊戲在瀏覽器執行；部署後可把存檔同步至 Apps Script。 */
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxyez690Byj4oU93TcxElxSuiq9MnNHr-8b2lLyVWjQm2Yvh_xSQ8nGhOIrhO4cxLbT/exec'; // 部署 Apps Script 網頁應用程式後，將網址貼在這裡。
+const gameCloud=window.CastleCloud;
+const signedInPlayer=gameCloud.signedInAccount();
+let runId=gameCloud.randomHex(16);
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const DIFFICULTY_STORAGE_KEY='castle-guard-difficulty';
@@ -8,8 +10,9 @@ let selectedDifficulty=difficultyOverride||'easy';
 if(!difficultyOverride){
   try{selectedDifficulty=localStorage.getItem(DIFFICULTY_STORAGE_KEY)||'easy';}catch{}
 }
-const ENEMY_COUNT_MULTIPLIER=selectedDifficulty==='hard'?4:selectedDifficulty==='medium'?2:1;
-const getNightQuota=day=>(5+day)*ENEMY_COUNT_MULTIPLIER;
+const difficultyMultipliers={easy:1,medium:2,hard:4};
+if(!Object.hasOwn(difficultyMultipliers,selectedDifficulty))selectedDifficulty='easy';
+const getNightQuota=day=>(5+day)*difficultyMultipliers[selectedDifficulty];
 const VIEW_WIDTH=960,VIEW_HEIGHT=600;
 function resizeCanvas(){
   const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
@@ -609,6 +612,17 @@ function endGame(lost){
   $('endEnemies').textContent=String(state.enemiesDefeated);
   $('endTime').textContent=formatElapsedTime(state.elapsedSeconds);
   resultDialog.showModal();
+  if(!lost&&signedInPlayer){
+    const status=$('victorySyncStatus');
+    status.textContent='正在登錄通關紀錄…';
+    gameCloud.saveVictory(signedInPlayer,{
+      runId,difficulty:selectedDifficulty,seconds:Math.floor(state.elapsedSeconds),enemies:state.enemiesDefeated
+    }).then(()=>{
+      status.textContent='通關紀錄已登錄到 Google Sheet。';
+    }).catch(()=>{
+      status.textContent='通關紀錄尚未同步，回首頁後會再嘗試。';
+    });
+  }
 }
 function attack(){
   if(state.ended)return;
@@ -843,7 +857,7 @@ function snapshot(){
   const {day,phase,seconds,gold,castleHp,playerHp,buildings,towerKits,towerPurchaseCounts,towerReturnCounts,
     coins,player,enemies,arrows,nightSpawned,nightQuota,spawnClock,elapsedSeconds,enemiesDefeated,playerAttackCooldown}=state;
   return {
-    version:2,day,phase,seconds,gold,castleHp,playerHp,buildings,towerKits,towerPurchaseCounts,towerReturnCounts,
+    version:2,runId,difficulty:selectedDifficulty,day,phase,seconds,gold,castleHp,playerHp,buildings,towerKits,towerPurchaseCounts,towerReturnCounts,
     coins,player,arrows,nightSpawned,nightQuota,spawnClock,elapsedSeconds,enemiesDefeated,playerAttackCooldown,
     enemies:enemies.map(({steppedSpikes,...enemy})=>({
       ...enemy,spikeIndices:steppedSpikes.map(spike=>buildings.indexOf(spike)).filter(index=>index>=0)
@@ -853,6 +867,8 @@ function snapshot(){
 function restore(data){
   if(!data||!Number.isInteger(data.day)||data.day<1||data.day>10)return false;
   state.day=data.day;
+  if(typeof data.runId==='string'&&/^[0-9a-f]{32}$/.test(data.runId))runId=data.runId;
+  if(Object.hasOwn(difficultyMultipliers,data.difficulty))selectedDifficulty=data.difficulty;
   for(const key of ['gold','castleHp','playerHp','elapsedSeconds','enemiesDefeated','playerAttackCooldown']){
     if(Number.isFinite(data[key])&&data[key]>=0)state[key]=data[key];
   }
@@ -910,64 +926,78 @@ function restore(data){
 function cloudSaveId(){
   let id=localStorage.getItem(CLOUD_ID_KEY);
   if(!id){
-    id=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+    id=gameCloud.randomHex(16);
     localStorage.setItem(CLOUD_ID_KEY,id);
   }
   return id;
 }
-async function cloudRequest(action,data){
-  const response=await fetch(SCRIPT_URL,{
-    method:'POST',headers:{'Content-Type':'text/plain'},
-    body:JSON.stringify({action,id:cloudSaveId(),data}),signal:AbortSignal.timeout(8000)
-  });
-  if(!response.ok)throw new Error('Cloud request failed');
-  const result=await response.json();
-  if(!result.ok)throw new Error('Cloud request rejected');
-  return result.data;
-}
 let cloudQueue=Promise.resolve();
+let accountLoadFailed=false;
 function queueCloudRequest(action,data){
-  const request=cloudQueue.then(()=>cloudRequest(action,data));
+  const request=cloudQueue.then(()=>{
+    const identity=signedInPlayer?{account:signedInPlayer}:{id:cloudSaveId()};
+    return gameCloud.request(action,identity,data);
+  });
   cloudQueue=request.catch(()=>{});
   return request;
 }
 async function saveGame(){
   if(state.ended)return;
   const data=JSON.stringify(snapshot());
+  if(signedInPlayer){
+    if(accountLoadFailed){say('請重新進入遊戲，確認帳號存檔載入成功後再儲存。');return;}
+    say('正在儲存帳號進度…');
+    try{await queueCloudRequest('save',JSON.parse(data));say('已儲存帳號進度到 Google Sheet。');}
+    catch{say('帳號存檔未獲確認。請保留遊戲頁面並重試。');}
+    return;
+  }
   try{localStorage.setItem(LOCAL_SAVE_KEY,data);}
   catch{say('無法儲存：瀏覽器的本機儲存空間不可用。');return;}
-  if(!SCRIPT_URL){say('已儲存到這台電腦。');return;}
+  if(!gameCloud.configured){say('已儲存到這台電腦。');return;}
   try{await queueCloudRequest('save',JSON.parse(data));say('已儲存到本機和 Google Sheet。');}
   catch{say('已儲存到本機；Google Sheet 同步未獲確認。');}
 }
 $('saveButton').addEventListener('click',saveGame);
 $('deleteSaveButton').addEventListener('click',async()=>{
+  if(signedInPlayer){
+    try{await queueCloudRequest('delete');say('帳號存檔已刪除。');}
+    catch{say('帳號存檔的刪除未獲確認。');}
+    return;
+  }
   try{localStorage.removeItem(LOCAL_SAVE_KEY);}
   catch{say('無法刪除本機存檔。');return;}
-  if(!SCRIPT_URL){say('本機存檔已刪除。');return;}
+  if(!gameCloud.configured){say('本機存檔已刪除。');return;}
   try{await queueCloudRequest('delete');say('本機和 Google Sheet 的存檔已刪除。');}
   catch{say('已刪除本機存檔；Google Sheet 的刪除未獲確認。');}
 });
 async function loadGame(){
   if(new URLSearchParams(location.search).has('retry'))return;
-  let saved,cloudId;
-  try{saved=localStorage.getItem(LOCAL_SAVE_KEY);cloudId=localStorage.getItem(CLOUD_ID_KEY);}
-  catch{say('瀏覽器的本機儲存空間不可用。');return;}
-  if(saved){
-    try{if(restore(JSON.parse(saved)))return;}catch{}
-    say('本機存檔格式無法讀取。');
+  if(!signedInPlayer){
+    let saved,cloudId;
+    try{saved=localStorage.getItem(LOCAL_SAVE_KEY);cloudId=localStorage.getItem(CLOUD_ID_KEY);}
+    catch{say('瀏覽器的本機儲存空間不可用。');return;}
+    if(saved){
+      try{if(restore(JSON.parse(saved)))return;}catch{}
+      say('本機存檔格式無法讀取。');
+    }
+    if(!gameCloud.configured||!cloudId)return;
   }
-  if(!SCRIPT_URL||!cloudId)return;
   document.body.inert=true;
   say('正在讀取 Google Sheet 存檔…');
   try{if(!restore(await queueCloudRequest('read')))say('Google Sheet 沒有可用的存檔。');}
-  catch{say('Google Sheet 存檔讀取失敗；可繼續新遊戲。');}
+  catch{
+    accountLoadFailed=Boolean(signedInPlayer);
+    say(accountLoadFailed?'帳號存檔讀取失敗。請重新進入遊戲後再試。':'Google Sheet 存檔讀取失敗；可繼續新遊戲。');
+  }
   finally{document.body.inert=false;}
 }
 $('retryButton').addEventListener('click',()=>{
-  const params=new URLSearchParams({retry:'1'});
-  if(difficultyOverride)params.set('difficulty',selectedDifficulty);
+  const params=new URLSearchParams({retry:'1',difficulty:selectedDifficulty});
   window.location.href=`${location.pathname}?${params}`;
 });
+const playerAccountLabel=$('playerAccountLabel');
+playerAccountLabel.textContent=signedInPlayer?signedInPlayer.name:'訪客';
+playerAccountLabel.title=playerAccountLabel.textContent;
+void gameCloud.retryVictories(signedInPlayer);
 updateHud();
 loadGame().finally(()=>requestAnimationFrame(frame));
