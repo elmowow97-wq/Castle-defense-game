@@ -10,6 +10,9 @@
   const modeButton = document.getElementById('accountMode');
   const submitButton = document.getElementById('accountSubmit');
   const signOut = document.getElementById('accountSignOut');
+  const manageSaves = document.getElementById('manageSaves');
+  const startLink = document.querySelector('.primary-button');
+  const importButton = document.getElementById('importGuestSave');
   const status = document.getElementById('accountStatus');
   const newKey = document.getElementById('newAccountKey');
   const keyPanel = document.getElementById('accountKeyPanel');
@@ -35,6 +38,8 @@
     const account = cloud.signedInAccount();
     form.hidden = Boolean(account);
     signOut.hidden = !account;
+    manageSaves.hidden = !account;
+    importButton.hidden = !account || !cloud.hasGuestSaveSource();
     keyPanel.hidden = true;
     newKey.value = '';
     status.textContent = account ? '已登入 ' + account.name : '';
@@ -85,6 +90,8 @@
       status.textContent = '已登入 ' + name;
       form.hidden = true;
       signOut.hidden = false;
+      manageSaves.hidden = false;
+      importButton.hidden = !cloud.hasGuestSaveSource();
       refreshAccountButton();
       void cloud.retryVictories(account);
     } catch (error) {
@@ -116,6 +123,20 @@
     registering = false;
     refreshAccountButton();
     dialog.close();
+  });
+
+  function openSaveList(mode) {
+    const account = cloud.signedInAccount();
+    if (!account) return false;
+    if (dialog.open) dialog.close();
+    window.CastleSlots.open({ mode, account, gameUrl: startLink.href });
+    return true;
+  }
+
+  manageSaves.addEventListener('click', () => openSaveList('manage'));
+  importButton.addEventListener('click', () => openSaveList('import'));
+  startLink.addEventListener('click', event => {
+    if (openSaveList('manage')) event.preventDefault();
   });
 
   // Keep the registration result visible while the request is pending.

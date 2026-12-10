@@ -1,0 +1,41 @@
+.save-slots {
+  position: relative;
+  width: min(500px, calc(100% - 24px));
+  max-height: 88vh;
+  padding: 24px;
+}
+
+.save-slots .slots-close {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  min-width: 36px;
+}
+
+.slots-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.slots-list section {
+  padding: 10px 12px;
+  border: 1px solid #56664d;
+  border-radius: 8px;
+  background: #253529;
+}
+
+.slots-list h3,
+.slots-list p {
+  margin: 0 0 4px;
+}
+
+.slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.slots-status {
+  min-height: 1.4em;
+}

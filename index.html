@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="title-screen.css">
   <link rel="stylesheet" href="game-account.css?v=1">
+  <link rel="stylesheet" href="game-slots.css?v=1">
 </head>
 <body class="landing-page">
   <main class="landing-card">
@@ -49,6 +50,8 @@
       <button class="quiet-button" id="copyAccountKey" type="button">複製登入碼</button>
     </div>
     <p id="accountStatus" role="status" aria-live="polite"></p>
+    <button class="quiet-button" id="manageSaves" type="button" hidden>選擇／刪除存檔</button>
+    <button class="quiet-button" id="importGuestSave" type="button" hidden>匯入此瀏覽器的訪客存檔</button>
     <button class="quiet-button" id="accountSignOut" type="button" hidden>登出</button>
   </dialog>
   <script>
@@ -63,7 +66,8 @@
     });
   </script>
   <script src="game-audio.js?v=9"></script>
-  <script defer src="game-cloud.js?v=1"></script>
-  <script defer src="game-account.js?v=1"></script>
+  <script defer src="game-cloud.js?v=3"></script>
+  <script defer src="game-slots.js?v=1"></script>
+  <script defer src="game-account.js?v=3"></script>
 </body>
 </html>

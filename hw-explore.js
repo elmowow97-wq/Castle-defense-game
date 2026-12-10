@@ -1,6 +1,9 @@
 /* 城堡守衛戰第一版。即時遊戲在瀏覽器執行；部署後可把存檔同步至 Apps Script。 */
 const gameCloud=window.CastleCloud;
+const slotDialog=window.CastleSlots;
 const signedInPlayer=gameCloud.signedInAccount();
+const requestedSlot=Number(new URLSearchParams(location.search).get('slot'));
+let activeSaveSlot=[1,2,3].includes(requestedSlot)?requestedSlot:1;
 let runId=gameCloud.randomHex(16);
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -755,6 +758,7 @@ function updateArrows(dt){
 }
 function frame(time){
   const dt=Math.min(.04,(time-(state.lastTime||time))/1000);state.lastTime=time;
+  if(slotDialog.isOpen()){requestAnimationFrame(frame);return;}
   if(!state.ended)state.elapsedSeconds+=dt;
   state.playerAttackCooldown=Math.max(0,state.playerAttackCooldown-dt);
   if(state.playerAttack){state.playerAttack.elapsed+=dt;if(state.playerAttack.elapsed>=state.playerAttack.duration)state.playerAttack=null;}
@@ -806,7 +810,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     return;
   }
-  if(state.ended||shopDialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(state.ended||shopDialog.open||slotDialog.isOpen()||e.ctrlKey||e.altKey||e.metaKey)return;
   const key=e.key.toLowerCase();
   if((key===' '||key==='enter')&&e.target instanceof HTMLElement&&e.target.closest('button, a[href]'))return;
   if(['w','a','s','d',' '].includes(key))e.preventDefault();
@@ -934,34 +938,48 @@ function cloudSaveId(){
 let cloudQueue=Promise.resolve();
 let accountLoadFailed=false;
 function queueCloudRequest(action,data){
+  const identity=signedInPlayer?{account:signedInPlayer,slot:activeSaveSlot}:null;
   const request=cloudQueue.then(()=>{
-    const identity=signedInPlayer?{account:signedInPlayer}:{id:cloudSaveId()};
-    return gameCloud.request(action,identity,data);
+    return gameCloud.request(action,identity||{id:cloudSaveId()},data);
   });
   cloudQueue=request.catch(()=>{});
   return request;
 }
 async function saveGame(){
   if(state.ended)return;
-  const data=JSON.stringify(snapshot());
   if(signedInPlayer){
     if(accountLoadFailed){say('請重新進入遊戲，確認帳號存檔載入成功後再儲存。');return;}
-    say('正在儲存帳號進度…');
-    try{await queueCloudRequest('save',JSON.parse(data));say('已儲存帳號進度到 Google Sheet。');}
-    catch{say('帳號存檔未獲確認。請保留遊戲頁面並重試。');}
+    openGameSlots('save');
     return;
   }
+  const data=JSON.stringify(snapshot());
   try{localStorage.setItem(LOCAL_SAVE_KEY,data);}
   catch{say('無法儲存：瀏覽器的本機儲存空間不可用。');return;}
   if(!gameCloud.configured){say('已儲存到這台電腦。');return;}
   try{await queueCloudRequest('save',JSON.parse(data));say('已儲存到本機和 Google Sheet。');}
   catch{say('已儲存到本機；Google Sheet 同步未獲確認。');}
 }
+function openGameSlots(mode){
+  state.keys.clear();
+  window.GameAudio?.setMoving(false);
+  slotDialog.open({
+    mode,account:signedInPlayer,gameUrl:location.href,activeSlot:activeSaveSlot,
+    async save(slot){
+      const action=slot.occupied?'update':'create';
+      await gameCloud.requestSlot(action,signedInPlayer,slot.slot,snapshot(),slot.savedAt);
+      activeSaveSlot=slot.slot;
+      const url=new URL(location.href);
+      url.searchParams.set('slot',activeSaveSlot);
+      url.searchParams.delete('retry');
+      history.replaceState(null,'',url.href);
+      say(`已將本局進度儲存到存檔 ${activeSaveSlot}。`);
+    }
+  });
+}
 $('saveButton').addEventListener('click',saveGame);
 $('deleteSaveButton').addEventListener('click',async()=>{
   if(signedInPlayer){
-    try{await queueCloudRequest('delete');say('帳號存檔已刪除。');}
-    catch{say('帳號存檔的刪除未獲確認。');}
+    openGameSlots('manage');
     return;
   }
   try{localStorage.removeItem(LOCAL_SAVE_KEY);}
@@ -984,7 +1002,12 @@ async function loadGame(){
   }
   document.body.inert=true;
   say('正在讀取 Google Sheet 存檔…');
-  try{if(!restore(await queueCloudRequest('read')))say('Google Sheet 沒有可用的存檔。');}
+  try{
+    const data=await queueCloudRequest('read');
+    if(data&&!restore(data))throw new Error('Invalid save data');
+    if(signedInPlayer)say(data?`已讀取存檔 ${activeSaveSlot}。`:`存檔 ${activeSaveSlot} 是空的，本局從第 1 天開始。`);
+    else if(!data)say('Google Sheet 沒有可用的存檔。');
+  }
   catch{
     accountLoadFailed=Boolean(signedInPlayer);
     say(accountLoadFailed?'帳號存檔讀取失敗。請重新進入遊戲後再試。':'Google Sheet 存檔讀取失敗；可繼續新遊戲。');
@@ -993,11 +1016,13 @@ async function loadGame(){
 }
 $('retryButton').addEventListener('click',()=>{
   const params=new URLSearchParams({retry:'1',difficulty:selectedDifficulty});
+  if(signedInPlayer)params.set('slot',activeSaveSlot);
   window.location.href=`${location.pathname}?${params}`;
 });
 const playerAccountLabel=$('playerAccountLabel');
 playerAccountLabel.textContent=signedInPlayer?signedInPlayer.name:'訪客';
 playerAccountLabel.title=playerAccountLabel.textContent;
+if(signedInPlayer)$('deleteSaveButton').textContent='讀取／刪除存檔';
 void gameCloud.retryVictories(signedInPlayer);
 updateHud();
 loadGame().finally(()=>requestAnimationFrame(frame));

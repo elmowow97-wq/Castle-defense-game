@@ -1,6 +1,8 @@
 (() => {
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxyez690Byj4oU93TcxElxSuiq9MnNHr-8b2lLyVWjQm2Yvh_xSQ8nGhOIrhO4cxLbT/exec';
   const SESSION_KEY = 'castle-guard-account';
+  const GUEST_SAVE_KEY = 'castle-guard-save-explore';
+  const GUEST_ID_KEY = 'castle-guard-cloud-id';
   const namePattern = /^[\p{L}\p{N}][\p{L}\p{N}_-]{1,19}$/u;
   const keyPattern = /^[0-9a-f]{64}$/;
   const normalizeName = name => name.trim().normalize('NFC').toLowerCase();
@@ -38,6 +40,31 @@
     return result.data;
   }
 
+  function hasGuestSaveSource() {
+    try {
+      return Boolean(localStorage.getItem(GUEST_SAVE_KEY) || localStorage.getItem(GUEST_ID_KEY));
+    } catch {
+      return false;
+    }
+  }
+
+  function requestSlot(action, account, slot, data, expectedSavedAt) {
+    return request(action, { account, slot, expectedSavedAt }, data);
+  }
+
+  async function importGuestSave(account, slot = 1) {
+    const isSave = data => Number.isInteger(data?.day) && data.day >= 1 && data.day <= 10;
+    let data;
+    try { data = JSON.parse(localStorage.getItem(GUEST_SAVE_KEY)); } catch {}
+    if (!isSave(data)) {
+      const id = localStorage.getItem(GUEST_ID_KEY);
+      data = id ? await request('read', { id }) : null;
+    }
+    if (!isSave(data)) throw new Error('Guest save not found');
+    const phase = data.phase === 'night' && data.version === 2 ? 'night' : 'day';
+    return requestSlot('create', account, slot, { ...data, phase });
+  }
+
   function victoryStorageKey(account, runId) {
     return 'castle-guard-victory:' + account.name + ':' + runId;
   }
@@ -70,6 +97,7 @@
 
   window.CastleCloud = {
     configured: Boolean(SCRIPT_URL),
-    request, signedInAccount, rememberAccount, randomHex, namePattern, keyPattern, normalizeName, saveVictory, retryVictories
+    request, requestSlot, signedInAccount, rememberAccount, randomHex, namePattern, keyPattern, normalizeName,
+    saveVictory, retryVictories, hasGuestSaveSource, importGuestSave
   };
 })();

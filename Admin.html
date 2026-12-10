@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 16px; color: #202124; font: 14px/1.5 system-ui, sans-serif; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    fieldset { min-width: 0; margin: 16px 0; padding: 12px; border: 1px solid #dadce0; border-radius: 8px; }
+    legend { padding: 0 4px; font-weight: 700; }
+    label { display: block; margin-top: 8px; }
+    input, select { width: 100%; margin: 4px 0 8px; padding: 7px 8px; font: inherit; }
+    button { min-height: 32px; padding: 4px 10px; border: 1px solid #b7c6bd; border-radius: 6px; background: #edf6ef; color: #183d25; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: default; }
+    button[type="submit"] { background: #215e36; color: white; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .summary { margin: 12px 0; color: #3c4043; overflow-wrap: anywhere; }
+    #status { min-height: 1.5em; color: #24623a; overflow-wrap: anywhere; }
+    #status.error { color: #9a231d; }
+  </style>
+</head>
+<body>
+  <h2>城堡守衛戰｜玩家管理</h2>
+  <form id="login">
+    <label for="password">管理密碼</label>
+    <input id="password" type="password" autocomplete="current-password" maxlength="256" required>
+    <button type="submit">進入管理</button>
+  </form>
+  <section id="panel" hidden>
+    <label for="player">玩家帳號</label>
+    <select id="player"></select>
+    <div class="actions">
+      <button id="refresh" type="button">重新載入</button>
+      <button id="logout" type="button">鎖定</button>
+    </div>
+    <div id="details" hidden>
+      <form id="rename">
+        <fieldset>
+          <legend>變更帳號</legend>
+          <label for="newName">新帳號名稱</label>
+          <input id="newName" maxlength="20" required>
+          <button type="submit">儲存名稱</button>
+        </fieldset>
+      </form>
+      <label for="saveSlot">存檔槽</label>
+      <select id="saveSlot">
+        <option value="1">存檔 1</option>
+        <option value="2">存檔 2</option>
+        <option value="3">存檔 3</option>
+      </select>
+      <p id="slotProgress" class="summary"></p>
+      <form id="updateSave" hidden>
+        <fieldset>
+          <legend>編輯存檔</legend>
+          <label for="gold">金幣</label>
+          <input id="gold" type="number" min="0" step="1" required>
+          <label for="castleHp">城堡生命值</label>
+          <input id="castleHp" type="number" min="1" max="100" step="any" required>
+          <button type="submit">儲存進度</button>
+        </fieldset>
+      </form>
+    </div>
+  </section>
+  <p id="status" role="status"></p>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let password = '';
+    let shownSave = null;
+
+    function call(method, ...args) {
+      return new Promise((resolve, reject) => {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args);
+      });
+    }
+
+    function status(message, error = false) {
+      $('status').textContent = message;
+      $('status').classList.toggle('error', error);
+    }
+
+    async function perform(operation) {
+      const inputs = document.querySelectorAll('button, input, select');
+      inputs.forEach(element => { element.disabled = true; });
+      status('處理中…');
+      try { await operation(); }
+      catch (error) { status(error.message || '操作失敗，請稍後再試。', true); }
+      finally { inputs.forEach(element => { element.disabled = false; }); }
+    }
+
+    async function showPlayer() {
+      $('details').hidden = true;
+      if (!$('player').value) return;
+      const player = await call('adminGetPlayer', password, $('player').value, Number($('saveSlot').value));
+      $('newName').value = player.name;
+      $('slotProgress').textContent = player.savedAt
+        ? '第 ' + player.night + ' 晚（' + player.phase + '） · ' + new Date(player.savedAt).toLocaleString('zh-TW')
+        : '這個存檔槽是空的。';
+      shownSave = player.save;
+      $('updateSave').hidden = !shownSave;
+      if (shownSave) {
+        $('gold').value = shownSave.gold;
+        $('castleHp').value = shownSave.castleHp;
+      }
+      $('details').hidden = false;
+    }
+
+    async function loadPlayers(preferredName) {
+      const names = await call('adminListPlayers', password);
+      $('player').replaceChildren();
+      for (const name of names) $('player').add(new Option(name, name));
+      if (names.includes(preferredName)) $('player').value = preferredName;
+      await showPlayer();
+      status(names.length ? '' : '目前沒有玩家帳號。');
+    }
+
+    $('login').addEventListener('submit', event => {
+      event.preventDefault();
+      perform(async () => {
+        password = $('password').value;
+        try { await loadPlayers(); }
+        catch (error) { password = ''; throw error; }
+        $('password').value = '';
+        $('login').hidden = true;
+        $('panel').hidden = false;
+      });
+    });
+
+    $('player').addEventListener('change', () => perform(async () => { await showPlayer(); status(''); }));
+    $('saveSlot').addEventListener('change', () => perform(async () => { await showPlayer(); status(''); }));
+    $('refresh').addEventListener('click', () => perform(() => loadPlayers($('player').value)));
+    $('logout').addEventListener('click', () => {
+      password = '';
+      shownSave = null;
+      $('player').replaceChildren();
+      $('rename').reset();
+      $('updateSave').reset();
+      $('panel').hidden = true;
+      $('login').hidden = false;
+      status('');
+      $('password').focus();
+    });
+
+    $('rename').addEventListener('submit', event => {
+      event.preventDefault();
+      perform(async () => {
+        const name = await call('adminRenamePlayer', password, $('player').value, $('newName').value);
+        await loadPlayers(name);
+        status('帳號名稱已更新。請用新名稱與原登入碼登入遊戲。');
+      });
+    });
+
+    $('updateSave').addEventListener('submit', event => {
+      event.preventDefault();
+      perform(async () => {
+        const player = await call('adminUpdatePlayerSave', password, $('player').value,
+          $('gold').valueAsNumber, $('castleHp').valueAsNumber, shownSave, Number($('saveSlot').value));
+        shownSave = player.save;
+        status('存檔已更新。玩家重新進入遊戲後會讀到修改的資料。');
+      });
+    });
+  </script>
+</body>
+</html>
