@@ -10,6 +10,8 @@ const PLAYER_SLOT_COUNT = 3;
 const SLOT_FIELDS = ['晚數', '階段', '存檔時間', '存檔資料'];
 const VICTORY_HEADERS = ['對局編號', '玩家帳號', '難度', '通關時間（秒）', '擊殺數', '登錄時間'];
 const MAX_SAVE_LENGTH = 45000;
+const PLAYER_KEY_PATTERN = /^[0-9a-f]{64}$/;
+const PASSWORD_SALT_PATTERN = /^[0-9a-f]{32}$/;
 
 function doGet() {
   return json_({ ok: false, error: 'Use POST to access a save.' });
@@ -26,18 +28,30 @@ function doPost(e) {
   } catch {
     return json_({ ok: false, error: 'Invalid JSON' });
   }
+  const action = body?.action;
   const account = body?.account;
   const name = typeof account?.name === 'string' ? account.name.trim().normalize('NFC').toLowerCase() : '';
-  if (account && (!/^[\p{L}\p{N}][\p{L}\p{N}_-]{1,19}$/u.test(name) ||
-      typeof account.key !== 'string' || !/^[0-9a-f]{64}$/.test(account.key))) {
+  if (account && !/^[\p{L}\p{N}][\p{L}\p{N}_-]{1,19}$/u.test(name)) {
+    return json_({ ok: false, error: 'Invalid account format' });
+  }
+  if (account && action === 'loginParams') {
+    const properties = PropertiesService.getScriptProperties();
+    const credential = readPlayerCredential_(properties.getProperty('PLAYER_KEY:' + name));
+    return json_({ ok: true, data: { salt: credential?.salt ?? null } });
+  }
+  if (account && (typeof account.key !== 'string' || !PLAYER_KEY_PATTERN.test(account.key))) {
+    return json_({ ok: false, error: 'Invalid account format' });
+  }
+  if (action === 'registerPassword' &&
+      (typeof account?.salt !== 'string' || !PASSWORD_SALT_PATTERN.test(account.salt))) {
     return json_({ ok: false, error: 'Invalid account format' });
   }
   if (!account && (typeof body?.id !== 'string' || !/^[0-9a-f]{32}$/.test(body.id))) {
     return json_({ ok: false, error: 'Invalid save ID' });
   }
-  const { id, action, data, slot = 1, expectedSavedAt } = body;
+  const { id, data, slot = 1, expectedSavedAt } = body;
   const writes = ['save', 'create', 'update'];
-  const accountActions = ['register', 'login', 'victory', 'listSaves'];
+  const accountActions = ['register', 'registerPassword', 'login', 'victory', 'listSaves'];
   if (action !== 'read' && action !== 'delete' && !writes.includes(action) &&
       !(account && accountActions.includes(action))) {
     return json_({ ok: false, error: 'Unknown action' });
@@ -55,7 +69,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return json_({ ok: false, error: 'Please retry' });
   try {
-    if (account) return json_(handlePlayer_(name, account.key, action, data, dataJson, slot, expectedSavedAt));
+    if (account) return json_(handlePlayer_(name, account, action, data, dataJson, slot, expectedSavedAt));
     const sheet = getSheet_();
     const row = findRow_(sheet, id);
     if (action === 'read') {
@@ -84,22 +98,29 @@ function doPost(e) {
   }
 }
 
-function handlePlayer_(name, key, action, data, dataJson, slot, expectedSavedAt) {
+function readPlayerCredential_(value) {
+  if (!value) return null;
+  return value.startsWith('{') ? JSON.parse(value) : { hash: value, salt: null };
+}
+
+function handlePlayer_(name, account, action, data, dataJson, slot, expectedSavedAt) {
   const properties = PropertiesService.getScriptProperties();
   const credentialName = 'PLAYER_KEY:' + name;
-  const hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, key));
-  const storedHash = properties.getProperty(credentialName);
+  const hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, account.key));
+  const stored = readPlayerCredential_(properties.getProperty(credentialName));
+  const registering = action === 'register' || action === 'registerPassword';
+  const salt = action === 'registerPassword' ? account.salt : null;
   const failure = { ok: false, error: 'Invalid account or key' };
-  if (action !== 'register' && (!storedHash || storedHash !== hash)) return failure;
-  if (action === 'register' && storedHash && storedHash !== hash) {
+  if (!registering && stored?.hash !== hash) return failure;
+  if (registering && stored && (stored.hash !== hash || stored.salt !== salt)) {
     return { ok: false, error: 'Account already exists' };
   }
   const spreadsheet = openSaveSpreadsheet_();
   const players = getOrCreateSheet_(spreadsheet, 'Players', PLAYER_HEADERS);
   const row = findRow_(players, name);
-  if (action === 'register') {
-    if (row && !storedHash) return { ok: false, error: 'Account already exists' };
-    if (!storedHash) properties.setProperty(credentialName, hash);
+  if (registering) {
+    if (row && !stored) return { ok: false, error: 'Account already exists' };
+    if (!stored) properties.setProperty(credentialName, salt ? JSON.stringify({ hash, salt }) : hash);
     if (!row) {
       const target = players.getLastRow() + 1;
       players.getRange(target, 1).setNumberFormat('@');

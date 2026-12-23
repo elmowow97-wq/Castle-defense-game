@@ -44,7 +44,7 @@
       </section>
       <section class="panel-section">
         <h2>建造防禦</h2>
-        <p class="hint">選擇設施，再點地圖空格建造。只有基地附近可以建造。</p>
+        <p class="hint">選擇設施後，可在全地圖建造。城堡占用的 3×3 格不可建造。</p>
         <p class="hint">綑綁陷阱占 2 格；建造時按 R 每次旋轉 90°。</p><div class="build-list">
           <button class="build-option" data-build="wall"><span><kbd>1</kbd> 城牆</span><small>商店購買・阻擋敵人</small><small class="build-counts" data-build-counts="wall"></small></button>
           <button class="build-option" data-build="turret"><span><kbd>2</kbd> 砲塔</span><small>商店購買・自動攻擊</small><small class="build-counts" data-build-counts="turret"></small></button>
@@ -60,11 +60,11 @@
       </section>
     </aside>
   </main>
-  <dialog id="shopDialog" class="modal"><form method="dialog"><button class="close-button" type="submit" value="close" aria-label="關閉">×</button><h2>防禦商店</h2><p>購買後選擇右側設施，再點城堡附近的空格放置。</p><div class="shop-actions"><button type="button" data-buy="wall" class="quiet-button">購買城牆　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 10</button><button type="button" data-buy="bind" class="quiet-button">購買綑綁陷阱　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 12</button><button type="button" data-buy="spike" class="quiet-button">購買尖刺陷阱　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 18</button><button type="button" data-buy="turret" class="quiet-button">購買砲塔　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 30</button><button type="button" data-buy="magic" class="quiet-button">購買魔法防禦塔　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 45</button></div></form></dialog>
+  <dialog id="shopDialog" class="modal"><form method="dialog"><button class="close-button" type="submit" value="close" aria-label="關閉">×</button><h2>防禦商店</h2><p>購買後選擇右側設施，再點地圖上可建造的格子放置。</p><div class="shop-actions"><button type="button" data-buy="wall" class="quiet-button">購買城牆　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 10</button><button type="button" data-buy="bind" class="quiet-button">購買綑綁陷阱　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 12</button><button type="button" data-buy="spike" class="quiet-button">購買尖刺陷阱　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 18</button><button type="button" data-buy="turret" class="quiet-button">購買砲塔　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 30</button><button type="button" data-buy="magic" class="quiet-button">購買魔法防禦塔　<img class="coin-icon" src="assets/gold-coin/south.png" alt=""> 45</button></div></form></dialog>
   <script defer src="game-audio.js?v=9"></script>
   <script defer src="game-cloud.js?v=3"></script>
   <script defer src="game-slots.js?v=1"></script>
-  <script defer src="hw-explore.js?v=slots-1"></script>
+  <script defer src="hw-explore.js?v=pixel-explosion-1"></script>
   <dialog id="resultDialog" class="result-modal" aria-label="遊戲結算" closedby="none">
     <div id="resultBoard" class="result-board result-defeat">
       <div class="result-values" aria-live="polite"><span id="endEnemies">0</span><span id="endTime">00:00</span></div>

@@ -108,10 +108,11 @@ bossFireSheet.src='assets/dragon-boss/ground-fire-sheet.png';
 const goldCoinFrames=['south','south-east','east','north-east','north','north-west','west','south-west'].map(direction=>{
   const image=new Image();image.src=`assets/gold-coin/${direction}.png`;return image;
 });
-const EXPLOSION_FRAME_COUNT=8;
-const explosionFrames=Array.from({length:EXPLOSION_FRAME_COUNT},(_,i)=>{
-  const image=new Image();image.src=`assets/explosion/boom-${i}.png`;return image;
-});
+const EXPLOSION_FRAME_SIZE=384;
+const EXPLOSION_FRAME_ENDS=[.05,.11,.18,.26,.35,.45,.56,.79];
+const EXPLOSION_DURATION=EXPLOSION_FRAME_ENDS.at(-1);
+const explosionSheet=new Image();
+explosionSheet.src='assets/explosion/pixel-boom.png';
 const bindTrapSprite=new Image();
 bindTrapSprite.src='assets/defenses/bind-trap.png';
 const SPIKE_FRAME_COUNT=8,SPIKE_FRAME_SIZE=128;
@@ -134,7 +135,6 @@ const MAGIC_LIGHTNING_FRAME_COUNT=8;
 const magicLightningSprite=new Image();
 magicLightningSprite.src='assets/defenses/magic-lightning.png';
 const TILE = 40, COLS = 54, ROWS = 34;
-const BUILD_RADIUS_MAX=210;
 const WORLD_WIDTH = COLS * TILE, WORLD_HEIGHT = ROWS * TILE;
 const MAP_PIXELS_PER_TILE=5;
 const mapHash=(x,y,i)=>{let n=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(i,1274126177);n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295;};
@@ -147,7 +147,8 @@ for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
   if(edge)mapTiles[y][x]=5;else if(near&&r<.5)mapTiles[y][x]=5;
 }
 const solidMapTiles=new Set([4,5,6,7]);
-function isSolidMapTile(x,y){return y<0||x<0||y>=ROWS||x>=COLS||solidMapTiles.has(mapTiles[y][x]);}
+function isMapCell(x,y){return x>=0&&x<COLS&&y>=0&&y<ROWS;}
+function isSolidMapTile(x,y){return !isMapCell(x,y)||solidMapTiles.has(mapTiles[y][x]);}
 const mapLayer=document.createElement('canvas');mapLayer.width=WORLD_WIDTH;mapLayer.height=WORLD_HEIGHT;
 const mapCtx=mapLayer.getContext('2d');
 let mapOriginX=0,mapOriginY=0;
@@ -289,11 +290,20 @@ function drawGoldCoin(coin){
   ctx.fillStyle='#fff2ad';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillText(String(coin.amount),coin.x+12,coin.y-9);
 }
 function drawExplosion(explosion){
-  const frame=Math.min(EXPLOSION_FRAME_COUNT-1,Math.floor(explosion.elapsed/explosion.duration*EXPLOSION_FRAME_COUNT));
-  const sprite=explosionFrames[frame],size=128;
-  if(sprite.complete&&sprite.naturalWidth){const smoothing=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;ctx.drawImage(sprite,explosion.x-size/2,explosion.y-size/2,size,size);ctx.imageSmoothingEnabled=smoothing;}
+  if(!explosionSheet.complete||!explosionSheet.naturalWidth)return;
+  const frame=EXPLOSION_FRAME_ENDS.findIndex(end=>explosion.elapsed<end);
+  if(frame<0)return;
+  const size=128;
+  const smoothing=ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(explosionSheet,frame*EXPLOSION_FRAME_SIZE,0,EXPLOSION_FRAME_SIZE,EXPLOSION_FRAME_SIZE,
+    explosion.x-size/2,explosion.y-size/2,size,size);
+  ctx.imageSmoothingEnabled=smoothing;
 }
-function updateExplosions(dt){for(const explosion of state.explosions)explosion.elapsed+=dt;state.explosions=state.explosions.filter(explosion=>explosion.elapsed<explosion.duration);}
+function updateExplosions(dt){
+  for(const explosion of state.explosions)explosion.elapsed+=dt;
+  state.explosions=state.explosions.filter(explosion=>explosion.elapsed<EXPLOSION_DURATION);
+}
 function drawBossFire(effect){
   if(!bossFireSheet.complete||!bossFireSheet.naturalWidth)return;
   const frame=Math.min(BOSS_FIRE_FRAME_COUNT-1,Math.floor(effect.elapsed/BOSS_FIRE_DURATION*BOSS_FIRE_FRAME_COUNT));
@@ -524,15 +534,15 @@ function buildAt(x,y){
   const type=state.selectedBuild;if(!type)return;
   const placement=getPlacement(type,Math.floor(x/TILE),Math.floor(y/TILE));
   const cells=placement.cells;
-  const outOfRange=cells.some(cell=>{
-    const cx=(cell.gx+.5)*TILE,cy=(cell.gy+.5)*TILE;
-    const distance=Math.hypot(cx-center.x,cy-center.y);
-    return isCastleTile(cell.gx,cell.gy)||distance>BUILD_RADIUS_MAX;
-  });
-  if(outOfRange){say('這個位置超出城堡附近的建造範圍。');return;}
-  const occupied=cells.some(cell=>isSolidMapTile(cell.gx,cell.gy)||(cell.gx===shop.gx&&cell.gy===shop.gy)||
-    state.buildings.some(building=>getBuildingCells(building).some(used=>used.gx===cell.gx&&used.gy===cell.gy)));
-  if(occupied){say(type==='bind'?'綑綁陷阱需要兩個連續空格。':'這個位置已有障礙物或建築。');return;}
+  if(cells.some(cell=>!isMapCell(cell.gx,cell.gy))){
+    say('設施必須完整放在地圖內。');return;
+  }
+  if(cells.some(cell=>isCastleTile(cell.gx,cell.gy))){
+    say('城堡占用的 3×3 格不能建造。');return;
+  }
+  const occupied=cells.some(cell=>state.buildings.some(building=>
+    getBuildingCells(building).some(used=>used.gx===cell.gx&&used.gy===cell.gy)));
+  if(occupied){say(type==='bind'?'綑綁陷阱需要兩個連續空格。':'這個位置已有設施。');return;}
   if(cells.some(cell=>Math.floor(state.player.x/TILE)===cell.gx&&Math.floor(state.player.y/TILE)===cell.gy||Math.hypot((cell.gx+.5)*TILE-state.player.x,(cell.gy+.5)*TILE-state.player.y)<23)){
     say('不能把設施蓋在玩家所在的位置。');return;
   }
@@ -579,7 +589,7 @@ function explodeEnemy(enemy){
   state.enemiesDefeated++;
   const ex=enemy.x,ey=enemy.y;
   state.enemies=state.enemies.filter(e=>e!==enemy);
-  state.explosions.push({x:ex,y:ey-18,elapsed:0,duration:.72});
+  state.explosions.push({x:ex,y:ey-18,elapsed:0});
   dropGold(enemy,5);say('炸彈敵人爆炸，掉落 5 金幣！周圍一格受到傷害。');
   if(inBlastTile(ex,ey,state.player.x,state.player.y)){
     state.playerHp-=25;
@@ -799,7 +809,7 @@ function selectBuild(type){
   state.buildRotation=({up:0,right:1,down:2,left:3})[state.facing]||0;
   document.querySelectorAll('.build-option').forEach(el=>el.classList.toggle('selected',el.dataset.build===type));
   const name=BUILDINGS[type].name;
-  say(state.towerKits[type]>0?`已選擇${name}，點擊城堡附近的空格放置。`:`已選擇${name}，請先到商店購買。`);
+  say(state.towerKits[type]>0?`已選擇${name}，點擊地圖上可建造的格子放置。`:`已選擇${name}，請先到商店購買。`);
 }
 function cancelBuild(){
   state.selectedBuild=null;
@@ -886,7 +896,7 @@ function restore(data){
   }
   const buildings=(Array.isArray(data.buildings)?data.buildings:[]).map(b=>{
     if(!b||!Object.hasOwn(BUILDINGS,b.type)||!Number.isInteger(b.gx)||!Number.isInteger(b.gy)||
-      getBuildingCells(b).some(cell=>isSolidMapTile(cell.gx,cell.gy))||!Number.isFinite(b.hp)||b.hp<=0)return null;
+      getBuildingCells(b).some(cell=>!isMapCell(cell.gx,cell.gy))||!Number.isFinite(b.hp)||b.hp<=0)return null;
     return {...b,maxHp:BUILDINGS[b.type].hp,cooldown:Number.isFinite(b.cooldown)?b.cooldown:0};
   });
   state.buildings=buildings.filter(Boolean);

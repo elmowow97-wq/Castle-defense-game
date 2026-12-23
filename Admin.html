@@ -148,7 +148,7 @@
       perform(async () => {
         const name = await call('adminRenamePlayer', password, $('player').value, $('newName').value);
         await loadPlayers(name);
-        status('帳號名稱已更新。請用新名稱與原登入碼登入遊戲。');
+        status('帳號名稱已更新。請用新名稱及原本的密碼或舊登入碼登入遊戲。');
       });
     });
 

@@ -11,6 +11,17 @@
     return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
+  async function derivePasswordKey(password, salt) {
+    if (!/^[0-9a-f]{32}$/.test(salt)) throw new Error('Invalid password salt');
+    const encoded = new TextEncoder().encode(password.normalize('NFC'));
+    const saltBytes = Uint8Array.from(salt.match(/../g), byte => Number.parseInt(byte, 16));
+    const secret = await crypto.subtle.importKey('raw', encoded, 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: 600000 }, secret, 256
+    );
+    return Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
   function signedInAccount() {
     try {
       const account = JSON.parse(sessionStorage.getItem(SESSION_KEY));
@@ -97,7 +108,7 @@
 
   window.CastleCloud = {
     configured: Boolean(SCRIPT_URL),
-    request, requestSlot, signedInAccount, rememberAccount, randomHex, namePattern, keyPattern, normalizeName,
+    request, requestSlot, signedInAccount, rememberAccount, randomHex, derivePasswordKey, namePattern, keyPattern, normalizeName,
     saveVictory, retryVictories, hasGuestSaveSource, importGuestSave
   };
 })();

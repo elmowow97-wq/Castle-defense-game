@@ -7,6 +7,10 @@
   const nameInput = document.getElementById('playerName');
   const keyInput = document.getElementById('playerKey');
   const keyLabel = document.getElementById('playerKeyLabel');
+  const confirmInput = document.getElementById('playerPasswordConfirm');
+  const confirmGroup = document.getElementById('passwordConfirmGroup');
+  const legacyChoice = document.getElementById('legacyKeyChoice');
+  const useLegacyKey = document.getElementById('useLegacyKey');
   const modeButton = document.getElementById('accountMode');
   const submitButton = document.getElementById('accountSubmit');
   const signOut = document.getElementById('accountSignOut');
@@ -14,16 +18,18 @@
   const startLink = document.querySelector('.primary-button');
   const importButton = document.getElementById('importGuestSave');
   const status = document.getElementById('accountStatus');
-  const newKey = document.getElementById('newAccountKey');
-  const keyPanel = document.getElementById('accountKeyPanel');
-  const copyButton = document.getElementById('copyAccountKey');
   let registering = false;
   let pending;
 
   function renderMode() {
     title.textContent = registering ? '建立玩家帳號' : '玩家登入';
-    keyLabel.hidden = registering;
-    keyInput.required = !registering;
+    keyLabel.textContent = !registering && useLegacyKey.checked ? '舊登入碼' : '密碼';
+    keyInput.autocomplete = registering ? 'new-password' : 'current-password';
+    if (registering) keyInput.setAttribute('aria-describedby', 'passwordHint');
+    else keyInput.removeAttribute('aria-describedby');
+    confirmGroup.hidden = !registering;
+    confirmInput.required = registering;
+    legacyChoice.hidden = registering;
     submitButton.textContent = registering ? '建立帳號' : '登入';
     modeButton.textContent = registering ? '已有帳號，回到登入' : '建立新帳號';
   }
@@ -40,8 +46,6 @@
     signOut.hidden = !account;
     manageSaves.hidden = !account;
     importButton.hidden = !account || !cloud.hasGuestSaveSource();
-    keyPanel.hidden = true;
-    newKey.value = '';
     status.textContent = account ? '已登入 ' + account.name : '';
     if (account) title.textContent = '玩家帳號';
     else renderMode();
@@ -51,33 +55,62 @@
   modeButton.addEventListener('click', () => {
     registering = !registering;
     keyInput.value = '';
+    confirmInput.value = '';
+    useLegacyKey.checked = false;
     status.textContent = '';
     renderMode();
   });
 
+  useLegacyKey.addEventListener('change', () => {
+    keyInput.value = '';
+    status.textContent = '';
+    renderMode();
+    keyInput.focus();
+  });
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (submitButton.disabled) return;
     const name = cloud.normalizeName(nameInput.value);
     if (!cloud.namePattern.test(name)) {
       status.textContent = '帳號請輸入 2 到 20 個字元，首字為文字或數字，可包含底線與連字號。';
       return;
     }
-    if (registering && pending?.name !== name) pending = { name, key: cloud.randomHex(32) };
-    const account = registering ? pending : { name, key: keyInput.value.trim().toLowerCase() };
-    if (!cloud.keyPattern.test(account.key)) {
-      status.textContent = '請貼上建立帳號時拿到的完整登入碼。';
-      return;
+    const legacy = !registering && useLegacyKey.checked;
+    const secret = legacy ? keyInput.value.trim().toLowerCase() : keyInput.value.normalize('NFC');
+    if (legacy) {
+      if (!cloud.keyPattern.test(secret)) {
+        status.textContent = '請貼上原本的完整登入碼。';
+        return;
+      }
+    } else if (registering) {
+      const length = Array.from(secret).length;
+      if (length < 15) {
+        status.textContent = '請設定至少 15 個字元的密碼。';
+        return;
+      }
+      if (secret !== confirmInput.value.normalize('NFC')) {
+        status.textContent = '兩次輸入的密碼不一致。';
+        return;
+      }
+      if (pending?.name !== name) pending = { name, salt: cloud.randomHex(16) };
     }
     submitButton.disabled = true;
     modeButton.disabled = true;
+    useLegacyKey.disabled = true;
     status.textContent = '正在連線…';
     try {
-      await cloud.request(registering ? 'register' : 'login', { account });
-      if (registering) {
-        newKey.value = account.key;
-        keyPanel.hidden = false;
-        pending = undefined;
+      const account = { name, key: secret };
+      if (!legacy) {
+        const params = registering ? pending : await cloud.request('loginParams', { account: { name } });
+        if (!params?.salt) throw new Error('Invalid account or password');
+        account.key = await cloud.derivePasswordKey(secret, params.salt);
+        if (registering) {
+          await cloud.request('registerPassword', { account: { ...account, salt: params.salt } });
+          pending = undefined;
+        }
       }
+      if (!registering) await cloud.request('login', { account });
       try {
         cloud.rememberAccount(account);
       } catch {
@@ -86,6 +119,7 @@
         return;
       }
       keyInput.value = '';
+      confirmInput.value = '';
       title.textContent = '玩家帳號';
       status.textContent = '已登入 ' + name;
       form.hidden = true;
@@ -97,24 +131,16 @@
     } catch (error) {
       const errors = {
         'Account already exists': '這個帳號已被使用，請換一個名稱或登入。',
-        'Invalid account or key': '帳號或登入碼有誤。',
-        'Unknown action': 'Google Apps Script 尚未部署帳號功能。',
-        'Invalid save ID': 'Google Apps Script 尚未部署帳號功能。'
+        'Invalid account or key': '帳號或登入資料有誤。',
+        'Invalid account or password': '帳號或密碼有誤。舊帳號請勾選「使用舊登入碼」。',
+        'Unknown action': 'Google Apps Script 尚未部署密碼登入功能。',
+        'Invalid account format': '請確認 Google Apps Script 已部署密碼登入功能。'
       };
       status.textContent = errors[error.message] || '目前無法連線到帳號服務，請再試一次。';
     } finally {
       submitButton.disabled = false;
       modeButton.disabled = false;
-    }
-  });
-
-  copyButton.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(newKey.value);
-      status.textContent = '已複製登入碼。';
-    } catch {
-      newKey.select();
-      status.textContent = '登入碼已選取，請按 Ctrl+C 複製。';
+      useLegacyKey.disabled = false;
     }
   });
 
@@ -139,12 +165,15 @@
     if (openSaveList('manage')) event.preventDefault();
   });
 
-  // Keep the registration result visible while the request is pending.
   dialog.addEventListener('cancel', event => {
     if (submitButton.disabled) event.preventDefault();
   });
   document.getElementById('accountClose').addEventListener('click', () => {
     if (!submitButton.disabled) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    keyInput.value = '';
+    confirmInput.value = '';
   });
 
   refreshAccountButton();
